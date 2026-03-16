@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site Asset Performance Dashboard</title>
+    <style>
+        :root {
+            --walmart-blue: #0071dc;
+            --walmart-dark: #004c91;
+            --walmart-yellow: #ffc220;
+            --bg-primary: #f5f7fa;
+            --bg-card: #ffffff;
+            --text-primary: #1a1a2e;
+            --text-secondary: #555;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+            --radius: 10px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); line-height: 1.6;
+        }
+        .dashboard-header {
+            background: linear-gradient(135deg, var(--walmart-dark), var(--walmart-blue));
+            color: white; padding: 28px 32px; text-align: center;
+        }
+        .dashboard-header h1 { font-size: 1.8rem; font-weight: 700; margin-bottom: 6px; }
+        .dashboard-header .subtitle { font-size: 0.95rem; opacity: 0.85; }
+        .dashboard-header .meta { font-size: 0.8rem; opacity: 0.65; margin-top: 4px; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .tab-nav {
+            display: flex; gap: 4px; background: var(--bg-card); padding: 6px;
+            border-radius: var(--radius); box-shadow: var(--shadow-sm);
+            margin-bottom: 24px; overflow-x: auto;
+        }
+        .tab-btn {
+            flex: 1; padding: 12px 20px; border: none; background: transparent;
+            color: var(--text-secondary); font-size: 0.9rem; font-weight: 600;
+            cursor: pointer; border-radius: 8px; transition: all 0.2s ease; white-space: nowrap;
+        }
+        .tab-btn:hover { background: var(--bg-primary); color: var(--text-primary); }
+        .tab-btn:focus-visible { outline: 3px solid var(--walmart-blue); outline-offset: 2px; }
+        .tab-btn.active { background: var(--walmart-blue); color: white; }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+        .source-title {
+            font-size: 1.5rem; color: var(--walmart-dark); margin-bottom: 20px;
+            padding-bottom: 10px; border-bottom: 3px solid var(--walmart-yellow);
+        }
+        .platform-section { margin-bottom: 36px; }
+        .platform-header {
+            font-size: 1.2rem; color: var(--text-primary); margin-bottom: 16px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .date-badge {
+            font-size: 0.75rem; background: var(--walmart-blue); color: white;
+            padding: 3px 10px; border-radius: 20px; font-weight: 500; margin-left: 8px;
+        }
+        .totals-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px; margin-bottom: 24px;
+        }
+        .total-card {
+            background: var(--bg-card); border-radius: var(--radius); padding: 18px 16px;
+            text-align: center; box-shadow: var(--shadow-sm);
+            border-top: 3px solid var(--walmart-blue);
+        }
+        .total-value { font-size: 1.5rem; font-weight: 700; color: var(--walmart-dark); }
+        .total-label {
+            font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .section-card {
+            background: var(--bg-card); border-radius: var(--radius); padding: 20px 24px;
+            margin-bottom: 20px; box-shadow: var(--shadow-sm);
+        }
+        .section-card h4 { font-size: 1.1rem; margin-bottom: 4px; color: var(--text-primary); }
+        .section-subtitle { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        thead th {
+            background: var(--bg-primary); padding: 10px 12px; text-align: left;
+            font-weight: 600; color: var(--text-secondary); font-size: 0.78rem;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            border-bottom: 2px solid var(--border-color); white-space: nowrap;
+        }
+        tbody td { padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
+        tbody tr:hover { background: #f0f7ff; }
+        tbody tr:last-child td { border-bottom: none; }
+        td.rank { font-size: 1.1rem; text-align: center; width: 40px; }
+        td.asset-name {
+            font-weight: 600; color: var(--walmart-dark); max-width: 280px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        td.highlight {
+            font-weight: 700; color: var(--walmart-blue); background: #e8f4ff; border-radius: 4px;
+        }
+        .factoid-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px; margin-top: 12px;
+        }
+        .factoid {
+            display: flex; gap: 12px; padding: 14px; background: var(--bg-primary);
+            border-radius: 8px; border-left: 4px solid var(--walmart-yellow);
+        }
+        .factoid-icon { font-size: 1.8rem; line-height: 1; }
+        .factoid-title {
+            font-size: 0.78rem; color: var(--text-secondary);
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .factoid-value { font-size: 1.2rem; font-weight: 700; color: var(--walmart-dark); }
+        .factoid-asset { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
+        .factoid-detail { font-size: 0.78rem; color: var(--text-secondary); }
+        .takeaways { border-left: 5px solid var(--walmart-yellow); }
+        .takeaway-list { list-style: none; padding: 0; }
+        .takeaway-list li {
+            padding: 8px 0; border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem; line-height: 1.5;
+        }
+        .takeaway-list li:last-child { border-bottom: none; }
+        .dashboard-footer {
+            text-align: center; padding: 24px; color: var(--text-secondary); font-size: 0.8rem;
+        }
+        @media print {
+            .tab-nav { display: none; }
+            .tab-pane { display: block !important; page-break-before: always; }
+            .dashboard-header {
+                background: var(--walmart-blue) !important; -webkit-print-color-adjust: exact;
+            }
+        }
+        @media (max-width: 768px) {
+            .container { padding: 12px; }
+            .dashboard-header { padding: 20px 16px; }
+            .dashboard-header h1 { font-size: 1.3rem; }
+            .tab-nav { flex-direction: column; }
+            .tab-btn { text-align: left; }
+            .totals-grid { grid-template-columns: repeat(2, 1fr); }
+            td.asset-name { max-width: 160px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="dashboard-header">
+        <h1>📊 Site Asset Performance Dashboard</h1>
+        <div class="subtitle">Apparel &amp; Jewelry | E2E Weekly Report</div>
+        <div class="meta">Data Range: Jan 1, 2026 - Mar 16, 2026 | Mar 6, 2026 - Mar 14, 2026 • Generated: March 16, 2026</div>
+    </header>
+    <main class="container">
+
+
+    <nav class="tab-nav" role="tablist" aria-label="Data source tabs">
+        <button class="tab-btn active" data-target="source-0">A&J Easter Asset Performance</button><button class="tab-btn " data-target="source-1">Outdoor Voices - Asset Tracking</button><button class="tab-btn " data-target="source-2">Total A&J Asset Tracking</button>
+    </nav>
+    
+<div class="tab-content">
+<div id="source-0" class="tab-pane active">
+<h2 class="source-title">A&J Easter Asset Performance</h2>
+<div class="platform-section">
+<h3 class="platform-header">📊 Assets<span class="date-badge">Jan 1, 2026 - Mar 16, 2026</span></h3>
+
+    <div class="totals-grid">
+        <div class="total-card">
+            <div class="total-value">790,613</div>
+            <div class="total-label">Total Page Views</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">76,494</div>
+            <div class="total-label">Total Visits</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">14.1%</div>
+            <div class="total-label">Overall Conversion Rate</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">10,791</div>
+            <div class="total-label">Total Orders</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">54.2%</div>
+            <div class="total-label">Overall ATC Rate</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">48.5%</div>
+            <div class="total-label">Overall Exit Rate</div>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🏆 Top Converting Assets</h4>
+        <p class="section-subtitle">Highest visit conversion rate</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_easter_collectionmod_outdoor_casual">Easter Collectionmod Outdoor Casual</td>
+            <td >1,091</td>
+            <td>9,178</td>
+            <td class="highlight">18.7%</td>
+            <td >204</td>
+            <td >53.8%</td>
+            <td>38.3%</td>
+            <td>5m 8s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_btclothes_heropov_sleepwear">Btclothes Heropov Sleepwear</td>
+            <td >253</td>
+            <td>2,580</td>
+            <td class="highlight">18.6%</td>
+            <td >47</td>
+            <td >61.7%</td>
+            <td>27.7%</td>
+            <td>3m 20s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_easter_collectionmod_kiddress">Easter Collectionmod Kiddress</td>
+            <td >31,894</td>
+            <td>369,596</td>
+            <td class="highlight">15.4%</td>
+            <td >4,901</td>
+            <td >59.7%</td>
+            <td>46.5%</td>
+            <td>4m 44s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_easter_collectionmod_mensformal">Easter Collectionmod Mensformal</td>
+            <td >2,916</td>
+            <td>25,493</td>
+            <td class="highlight">15.3%</td>
+            <td >446</td>
+            <td >59.5%</td>
+            <td>33.0%</td>
+            <td>3m 47s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_kids_heropov_sleepwear">Kids Heropov Sleepwear</td>
+            <td >99</td>
+            <td>950</td>
+            <td class="highlight">15.2%</td>
+            <td >15</td>
+            <td >54.5%</td>
+            <td>19.2%</td>
+            <td>4m 31s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>📈 Top Traffic Driving Assets</h4>
+        <p class="section-subtitle">Most visits generated</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_easter_collectionmod_kiddress">Easter Collectionmod Kiddress</td>
+            <td class="highlight">31,894</td>
+            <td>369,596</td>
+            <td >15.4%</td>
+            <td >4,901</td>
+            <td >59.7%</td>
+            <td>46.5%</td>
+            <td>4m 44s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_easter_collectionmod_fryedress">Easter Collectionmod Fryedress</td>
+            <td class="highlight">24,770</td>
+            <td>211,587</td>
+            <td >14.5%</td>
+            <td >3,587</td>
+            <td >56.7%</td>
+            <td>38.5%</td>
+            <td>4m 2s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_easter_collectionmod_jewelry">Easter Collectionmod Jewelry</td>
+            <td class="highlight">19,040</td>
+            <td>120,469</td>
+            <td >12.4%</td>
+            <td >2,362</td>
+            <td >50.2%</td>
+            <td>44.4%</td>
+            <td>4m 7s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_jewelry_heropov_easter">Jewelry Heropov Easter</td>
+            <td class="highlight">3,717</td>
+            <td>25,209</td>
+            <td >7.4%</td>
+            <td >275</td>
+            <td >30.1%</td>
+            <td>49.0%</td>
+            <td>4m 51s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_easter_collectionmod_mensformal">Easter Collectionmod Mensformal</td>
+            <td class="highlight">2,916</td>
+            <td>25,493</td>
+            <td >15.3%</td>
+            <td >446</td>
+            <td >59.5%</td>
+            <td>33.0%</td>
+            <td>3m 47s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🛒 Highest Order Driving Assets</h4>
+        <p class="section-subtitle">Most visits with an order</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_easter_collectionmod_kiddress">Easter Collectionmod Kiddress</td>
+            <td >31,894</td>
+            <td>369,596</td>
+            <td >15.4%</td>
+            <td class="highlight">4,901</td>
+            <td >59.7%</td>
+            <td>46.5%</td>
+            <td>4m 44s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_easter_collectionmod_fryedress">Easter Collectionmod Fryedress</td>
+            <td >24,770</td>
+            <td>211,587</td>
+            <td >14.5%</td>
+            <td class="highlight">3,587</td>
+            <td >56.7%</td>
+            <td>38.5%</td>
+            <td>4m 2s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_easter_collectionmod_jewelry">Easter Collectionmod Jewelry</td>
+            <td >19,040</td>
+            <td>120,469</td>
+            <td >12.4%</td>
+            <td class="highlight">2,362</td>
+            <td >50.2%</td>
+            <td>44.4%</td>
+            <td>4m 7s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_easter_collectionmod_mensformal">Easter Collectionmod Mensformal</td>
+            <td >2,916</td>
+            <td>25,493</td>
+            <td >15.3%</td>
+            <td class="highlight">446</td>
+            <td >59.5%</td>
+            <td>33.0%</td>
+            <td>3m 47s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_jewelry_heropov_easter">Jewelry Heropov Easter</td>
+            <td >3,717</td>
+            <td>25,209</td>
+            <td >7.4%</td>
+            <td class="highlight">275</td>
+            <td >30.1%</td>
+            <td>49.0%</td>
+            <td>4m 51s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🛍️ Top Add to Cart Rate Drivers</h4>
+        <p class="section-subtitle">Highest add-to-cart rate among assets</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2025_kids_bigsis_tall_povcard">Kids Bigsis Tall Povcard</td>
+            <td >1,354</td>
+            <td>9,523</td>
+            <td >15.1%</td>
+            <td >205</td>
+            <td class="highlight">63.1%</td>
+            <td>22.1%</td>
+            <td>2m 5s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_btclothes_heropov_sleepwear">Btclothes Heropov Sleepwear</td>
+            <td >253</td>
+            <td>2,580</td>
+            <td >18.6%</td>
+            <td >47</td>
+            <td class="highlight">61.7%</td>
+            <td>27.7%</td>
+            <td>3m 20s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_kids_heropov_easter">Kids Heropov Easter</td>
+            <td >797</td>
+            <td>6,216</td>
+            <td >11.9%</td>
+            <td >95</td>
+            <td class="highlight">60.1%</td>
+            <td>30.9%</td>
+            <td>2m 43s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_easter_collectionmod_kiddress">Easter Collectionmod Kiddress</td>
+            <td >31,894</td>
+            <td>369,596</td>
+            <td >15.4%</td>
+            <td >4,901</td>
+            <td class="highlight">59.7%</td>
+            <td>46.5%</td>
+            <td>4m 44s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_easter_collectionmod_mensformal">Easter Collectionmod Mensformal</td>
+            <td >2,916</td>
+            <td>25,493</td>
+            <td >15.3%</td>
+            <td >446</td>
+            <td class="highlight">59.5%</td>
+            <td>33.0%</td>
+            <td>3m 47s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>📉 Bottom Performing Assets</h4>
+        <p class="section-subtitle">Lowest conversion rate (min. visit threshold applied)</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">#1</td>
+            <td class="asset-name" title="2026_jewelry_heropov_easter">Jewelry Heropov Easter</td>
+            <td >3,717</td>
+            <td>25,209</td>
+            <td class="highlight">7.4%</td>
+            <td >275</td>
+            <td >30.1%</td>
+            <td>49.0%</td>
+            <td>4m 51s</td>
+        </tr>
+        <tr>
+            <td class="rank">#2</td>
+            <td class="asset-name" title="2026_womens_easter_HeroPOV">Womens Easter Heropov</td>
+            <td >89</td>
+            <td>502</td>
+            <td class="highlight">7.9%</td>
+            <td >7</td>
+            <td >31.5%</td>
+            <td>39.3%</td>
+            <td>3m 35s</td>
+        </tr>
+        <tr>
+            <td class="rank">#3</td>
+            <td class="asset-name" title="2026_kids_heropov_easter">Kids Heropov Easter</td>
+            <td >797</td>
+            <td>6,216</td>
+            <td class="highlight">11.9%</td>
+            <td >95</td>
+            <td >60.1%</td>
+            <td>30.9%</td>
+            <td>2m 43s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_easter_collectionmod_jewelry">Easter Collectionmod Jewelry</td>
+            <td >19,040</td>
+            <td>120,469</td>
+            <td class="highlight">12.4%</td>
+            <td >2,362</td>
+            <td >50.2%</td>
+            <td>44.4%</td>
+            <td>4m 7s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_womens_easter_sweater_pov">Womens Easter Sweater Pov</td>
+            <td >145</td>
+            <td>1,713</td>
+            <td class="highlight">13.8%</td>
+            <td >20</td>
+            <td >52.4%</td>
+            <td>44.1%</td>
+            <td>5m 42s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card factoids">
+        <h4>💡 Interesting Factoids</h4>
+        <div class="factoid-grid">
+            <div class="factoid">
+                <div class="factoid-icon">🚪</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Lowest Exit Rate</div>
+                    <div class="factoid-value">19.2%</div>
+                    <div class="factoid-asset">Kids Heropov Sleepwear</div>
+                    <div class="factoid-detail">Visitors are sticking around!</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">⏱️</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Most Time Spent</div>
+                    <div class="factoid-value">5m 42s</div>
+                    <div class="factoid-asset">Womens Easter Sweater Pov</div>
+                    <div class="factoid-detail">145 visits</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">⭐</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Best Overall Performer</div>
+                    <div class="factoid-value">15.1% CVR</div>
+                    <div class="factoid-asset">Kids Bigsis Tall Povcard</div>
+                    <div class="factoid-detail">High conversion + ATC, low exit</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">👀</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Highest Browse Depth</div>
+                    <div class="factoid-value">11.8 PV/visit</div>
+                    <div class="factoid-asset">Womens Easter Sweater Pov</div>
+                    <div class="factoid-detail">1,713 page views</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+</div>
+
+    <div class="section-card takeaways">
+        <h4>📋 Key Takeaways</h4>
+        <ul class="takeaway-list">
+            <li><strong>Assets:</strong> 76,494 total visits drove 10,791 orders at a 14.1% conversion rate.</li>
+<li><strong>Assets Top Performer:</strong> Easter Collectionmod Outdoor Casual led conversion at 18.7% with 204 orders.</li>
+<li><strong>Assets Traffic Leader:</strong> Easter Collectionmod Kiddress pulled in 31,894 visits (59.7% ATC rate).</li>
+        </ul>
+    </div>
+    
+</div>
+<div id="source-1" class="tab-pane ">
+<h2 class="source-title">Outdoor Voices - Asset Tracking</h2>
+<div class="platform-section">
+<h3 class="platform-header">📊 Assets<span class="date-badge">Jan 1, 2026 - Mar 16, 2026</span></h3>
+
+    <div class="totals-grid">
+        <div class="total-card">
+            <div class="total-value">145,008</div>
+            <div class="total-label">Total Page Views</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">19,403</div>
+            <div class="total-label">Total Visits</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">15.4%</div>
+            <div class="total-label">Overall Conversion Rate</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">2,997</div>
+            <div class="total-label">Total Orders</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">51.9%</div>
+            <div class="total-label">Overall ATC Rate</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">33.9%</div>
+            <div class="total-label">Overall Exit Rate</div>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🏆 Top Converting Assets</h4>
+        <p class="section-subtitle">Highest visit conversion rate</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ovkids">Clothing Collectionmod Ovkids</td>
+            <td >215</td>
+            <td>1,008</td>
+            <td class="highlight">20.9%</td>
+            <td >45</td>
+            <td >58.1%</td>
+            <td>20.9%</td>
+            <td>2m 33s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_kids_tallpov_ov">Kids Tallpov Ov</td>
+            <td >453</td>
+            <td>2,316</td>
+            <td class="highlight">20.3%</td>
+            <td >92</td>
+            <td >71.3%</td>
+            <td>20.5%</td>
+            <td>1m 57s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_easter_collectionmod_outdoor_casual">Easter Collectionmod Outdoor Casual</td>
+            <td >1,084</td>
+            <td>9,105</td>
+            <td class="highlight">18.6%</td>
+            <td >202</td>
+            <td >53.7%</td>
+            <td>38.4%</td>
+            <td>5m 9s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_womens_heropov_ov">Womens Heropov Ov</td>
+            <td >1,200</td>
+            <td>9,435</td>
+            <td class="highlight">16.6%</td>
+            <td >199</td>
+            <td >51.8%</td>
+            <td>28.8%</td>
+            <td>3m 29s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_mens_tallpov_ov">Mens Tallpov Ov</td>
+            <td >528</td>
+            <td>4,175</td>
+            <td class="highlight">16.1%</td>
+            <td >85</td>
+            <td >49.8%</td>
+            <td>38.1%</td>
+            <td>3m 15s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>📈 Top Traffic Driving Assets</h4>
+        <p class="section-subtitle">Most visits generated</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ovwomens">Clothing Collectionmod Ovwomens</td>
+            <td class="highlight">8,698</td>
+            <td>56,677</td>
+            <td >15.9%</td>
+            <td >1,379</td>
+            <td >53.9%</td>
+            <td>27.7%</td>
+            <td>2m 38s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ovmens">Clothing Collectionmod Ovmens</td>
+            <td class="highlight">2,959</td>
+            <td>18,058</td>
+            <td >14.5%</td>
+            <td >430</td>
+            <td >44.9%</td>
+            <td>28.2%</td>
+            <td>2m 9s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ov">Clothing Collectionmod Ov</td>
+            <td class="highlight">1,561</td>
+            <td>10,870</td>
+            <td >14.1%</td>
+            <td >220</td>
+            <td >49.1%</td>
+            <td>37.5%</td>
+            <td>3m 31s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="mid_2026_clothing_collectionmod2_ov">Mid Clothing Collectionmod2 Ov</td>
+            <td class="highlight">1,427</td>
+            <td>11,094</td>
+            <td >14.4%</td>
+            <td >205</td>
+            <td >52.8%</td>
+            <td>39.2%</td>
+            <td>3m 28s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_clothing_tallpov_womensov">Clothing Tallpov Womensov</td>
+            <td class="highlight">1,240</td>
+            <td>9,538</td>
+            <td >13.1%</td>
+            <td >163</td>
+            <td >55.2%</td>
+            <td>38.5%</td>
+            <td>3m 23s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🛒 Highest Order Driving Assets</h4>
+        <p class="section-subtitle">Most visits with an order</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ovwomens">Clothing Collectionmod Ovwomens</td>
+            <td >8,698</td>
+            <td>56,677</td>
+            <td >15.9%</td>
+            <td class="highlight">1,379</td>
+            <td >53.9%</td>
+            <td>27.7%</td>
+            <td>2m 38s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ovmens">Clothing Collectionmod Ovmens</td>
+            <td >2,959</td>
+            <td>18,058</td>
+            <td >14.5%</td>
+            <td class="highlight">430</td>
+            <td >44.9%</td>
+            <td>28.2%</td>
+            <td>2m 9s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ov">Clothing Collectionmod Ov</td>
+            <td >1,561</td>
+            <td>10,870</td>
+            <td >14.1%</td>
+            <td class="highlight">220</td>
+            <td >49.1%</td>
+            <td>37.5%</td>
+            <td>3m 31s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="mid_2026_clothing_collectionmod2_ov">Mid Clothing Collectionmod2 Ov</td>
+            <td >1,427</td>
+            <td>11,094</td>
+            <td >14.4%</td>
+            <td class="highlight">205</td>
+            <td >52.8%</td>
+            <td>39.2%</td>
+            <td>3m 28s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_easter_collectionmod_outdoor_casual">Easter Collectionmod Outdoor Casual</td>
+            <td >1,084</td>
+            <td>9,105</td>
+            <td >18.6%</td>
+            <td class="highlight">202</td>
+            <td >53.7%</td>
+            <td>38.4%</td>
+            <td>5m 9s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🛍️ Top Add to Cart Rate Drivers</h4>
+        <p class="section-subtitle">Highest add-to-cart rate among assets</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_kids_tallpov_ov">Kids Tallpov Ov</td>
+            <td >453</td>
+            <td>2,316</td>
+            <td >20.3%</td>
+            <td >92</td>
+            <td class="highlight">71.3%</td>
+            <td>20.5%</td>
+            <td>1m 57s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_clothing_tallpov_kidsov">Clothing Tallpov Kidsov</td>
+            <td >463</td>
+            <td>3,283</td>
+            <td >15.3%</td>
+            <td >71</td>
+            <td class="highlight">58.7%</td>
+            <td>32.0%</td>
+            <td>2m 36s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_kids_heropov_ov">Kids Heropov Ov</td>
+            <td >234</td>
+            <td>1,581</td>
+            <td >14.5%</td>
+            <td >34</td>
+            <td class="highlight">58.5%</td>
+            <td>21.4%</td>
+            <td>2m 39s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ovkids">Clothing Collectionmod Ovkids</td>
+            <td >215</td>
+            <td>1,008</td>
+            <td >20.9%</td>
+            <td >45</td>
+            <td class="highlight">58.1%</td>
+            <td>20.9%</td>
+            <td>2m 33s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_clothing_tallpov_womensov">Clothing Tallpov Womensov</td>
+            <td >1,240</td>
+            <td>9,538</td>
+            <td >13.1%</td>
+            <td >163</td>
+            <td class="highlight">55.2%</td>
+            <td>38.5%</td>
+            <td>3m 23s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>📉 Bottom Performing Assets</h4>
+        <p class="section-subtitle">Lowest conversion rate (min. visit threshold applied)</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">#1</td>
+            <td class="asset-name" title="2026_mens_heropov_ov">Mens Heropov Ov</td>
+            <td >104</td>
+            <td>635</td>
+            <td class="highlight">6.7%</td>
+            <td >7</td>
+            <td >29.8%</td>
+            <td>29.8%</td>
+            <td>2m 47s</td>
+        </tr>
+        <tr>
+            <td class="rank">#2</td>
+            <td class="asset-name" title="2026_clothing_tallpov_womensov">Clothing Tallpov Womensov</td>
+            <td >1,240</td>
+            <td>9,538</td>
+            <td class="highlight">13.1%</td>
+            <td >163</td>
+            <td >55.2%</td>
+            <td>38.5%</td>
+            <td>3m 23s</td>
+        </tr>
+        <tr>
+            <td class="rank">#3</td>
+            <td class="asset-name" title="2026_mens_hs_ov">Mens Hs Ov</td>
+            <td >249</td>
+            <td>2,096</td>
+            <td class="highlight">13.3%</td>
+            <td >33</td>
+            <td >41.8%</td>
+            <td>36.5%</td>
+            <td>2m 53s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_clothing_tallpov_mensov">Clothing Tallpov Mensov</td>
+            <td >721</td>
+            <td>5,137</td>
+            <td class="highlight">13.6%</td>
+            <td >98</td>
+            <td >49.1%</td>
+            <td>41.5%</td>
+            <td>2m 47s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ov">Clothing Collectionmod Ov</td>
+            <td >1,561</td>
+            <td>10,870</td>
+            <td class="highlight">14.1%</td>
+            <td >220</td>
+            <td >49.1%</td>
+            <td>37.5%</td>
+            <td>3m 31s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card factoids">
+        <h4>💡 Interesting Factoids</h4>
+        <div class="factoid-grid">
+            <div class="factoid">
+                <div class="factoid-icon">🚪</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Lowest Exit Rate</div>
+                    <div class="factoid-value">20.5%</div>
+                    <div class="factoid-asset">Kids Tallpov Ov</div>
+                    <div class="factoid-detail">Visitors are sticking around!</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">⏱️</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Most Time Spent</div>
+                    <div class="factoid-value">5m 9s</div>
+                    <div class="factoid-asset">Easter Collectionmod Outdoor Casual</div>
+                    <div class="factoid-detail">1,084 visits</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">⭐</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Best Overall Performer</div>
+                    <div class="factoid-value">20.3% CVR</div>
+                    <div class="factoid-asset">Kids Tallpov Ov</div>
+                    <div class="factoid-detail">High conversion + ATC, low exit</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">👀</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Highest Browse Depth</div>
+                    <div class="factoid-value">8.4 PV/visit</div>
+                    <div class="factoid-asset">Mens Hs Ov</div>
+                    <div class="factoid-detail">2,096 page views</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+</div>
+
+    <div class="section-card takeaways">
+        <h4>📋 Key Takeaways</h4>
+        <ul class="takeaway-list">
+            <li><strong>Assets:</strong> 19,403 total visits drove 2,997 orders at a 15.4% conversion rate.</li>
+<li><strong>Assets Top Performer:</strong> Clothing Collectionmod Ovkids led conversion at 20.9% with 45 orders.</li>
+<li><strong>Assets Traffic Leader:</strong> Clothing Collectionmod Ovwomens pulled in 8,698 visits (53.9% ATC rate).</li>
+        </ul>
+    </div>
+    
+</div>
+<div id="source-2" class="tab-pane ">
+<h2 class="source-title">Total A&J Asset Tracking</h2>
+<div class="platform-section">
+<h3 class="platform-header">📄 Category Page<span class="date-badge">Mar 6, 2026 - Mar 14, 2026</span></h3>
+
+    <div class="totals-grid">
+        <div class="total-card">
+            <div class="total-value">1,009,696</div>
+            <div class="total-label">Total Page Views</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">440,671</div>
+            <div class="total-label">Total Visits</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">10.7%</div>
+            <div class="total-label">Overall Conversion Rate</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">47,346</div>
+            <div class="total-label">Total Orders</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">36.3%</div>
+            <div class="total-label">Overall ATC Rate</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">11.4%</div>
+            <div class="total-label">Overall Exit Rate</div>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🏆 Top Converting Assets</h4>
+        <p class="section-subtitle">Highest visit conversion rate</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="8096 - Kids Clothing">8096 - Kids Clothing</td>
+            <td >29,364</td>
+            <td>63,489</td>
+            <td class="highlight">16.9%</td>
+            <td >4,967</td>
+            <td >61.6%</td>
+            <td>4.9%</td>
+            <td>26s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="3010101 - Baby & Toddler Clothing">3010101 - Baby & Toddler Clothing</td>
+            <td >20,178</td>
+            <td>39,823</td>
+            <td class="highlight">16.5%</td>
+            <td >3,330</td>
+            <td >59.7%</td>
+            <td>4.7%</td>
+            <td>24s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="1960 - Men's Clothing">1960 - Men's Clothing</td>
+            <td >48,257</td>
+            <td>86,419</td>
+            <td class="highlight">15.4%</td>
+            <td >7,455</td>
+            <td >44.8%</td>
+            <td>5.6%</td>
+            <td>29s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="1961 - Women's Clothing">1961 - Women's Clothing</td>
+            <td >170,234</td>
+            <td>319,850</td>
+            <td class="highlight">14.9%</td>
+            <td >25,373</td>
+            <td >50.5%</td>
+            <td>6.3%</td>
+            <td>28s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="1696 - Fragrances">1696 - Fragrances</td>
+            <td >7,840</td>
+            <td>11,371</td>
+            <td class="highlight">11.4%</td>
+            <td >890</td>
+            <td >44.0%</td>
+            <td>6.3%</td>
+            <td>27s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>📈 Top Traffic Driving Assets</h4>
+        <p class="section-subtitle">Most visits generated</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="1959 - Clothing, Jewelry & Shoes">1959 - Clothing, Jewelry & Shoes</td>
+            <td class="highlight">283,235</td>
+            <td>413,674</td>
+            <td >9.5%</td>
+            <td >26,854</td>
+            <td >33.3%</td>
+            <td>10.8%</td>
+            <td>24s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="1961 - Women's Clothing">1961 - Women's Clothing</td>
+            <td class="highlight">170,234</td>
+            <td>319,850</td>
+            <td >14.9%</td>
+            <td >25,373</td>
+            <td >50.5%</td>
+            <td>6.3%</td>
+            <td>28s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="1960 - Men's Clothing">1960 - Men's Clothing</td>
+            <td class="highlight">48,257</td>
+            <td>86,419</td>
+            <td >15.4%</td>
+            <td >7,455</td>
+            <td >44.8%</td>
+            <td>5.6%</td>
+            <td>29s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="1628 - Jewelry">1628 - Jewelry</td>
+            <td class="highlight">45,474</td>
+            <td>73,286</td>
+            <td >7.0%</td>
+            <td >3,193</td>
+            <td >26.6%</td>
+            <td>7.0%</td>
+            <td>26s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="8096 - Kids Clothing">8096 - Kids Clothing</td>
+            <td class="highlight">29,364</td>
+            <td>63,489</td>
+            <td >16.9%</td>
+            <td >4,967</td>
+            <td >61.6%</td>
+            <td>4.9%</td>
+            <td>26s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🛒 Highest Order Driving Assets</h4>
+        <p class="section-subtitle">Most visits with an order</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="1959 - Clothing, Jewelry & Shoes">1959 - Clothing, Jewelry & Shoes</td>
+            <td >283,235</td>
+            <td>413,674</td>
+            <td >9.5%</td>
+            <td class="highlight">26,854</td>
+            <td >33.3%</td>
+            <td>10.8%</td>
+            <td>24s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="1961 - Women's Clothing">1961 - Women's Clothing</td>
+            <td >170,234</td>
+            <td>319,850</td>
+            <td >14.9%</td>
+            <td class="highlight">25,373</td>
+            <td >50.5%</td>
+            <td>6.3%</td>
+            <td>28s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="1960 - Men's Clothing">1960 - Men's Clothing</td>
+            <td >48,257</td>
+            <td>86,419</td>
+            <td >15.4%</td>
+            <td class="highlight">7,455</td>
+            <td >44.8%</td>
+            <td>5.6%</td>
+            <td>29s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="8096 - Kids Clothing">8096 - Kids Clothing</td>
+            <td >29,364</td>
+            <td>63,489</td>
+            <td >16.9%</td>
+            <td class="highlight">4,967</td>
+            <td >61.6%</td>
+            <td>4.9%</td>
+            <td>26s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="3010101 - Baby & Toddler Clothing">3010101 - Baby & Toddler Clothing</td>
+            <td >20,178</td>
+            <td>39,823</td>
+            <td >16.5%</td>
+            <td class="highlight">3,330</td>
+            <td >59.7%</td>
+            <td>4.7%</td>
+            <td>24s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🛍️ Top Add to Cart Rate Drivers</h4>
+        <p class="section-subtitle">Highest add-to-cart rate among assets</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="8096 - Kids Clothing">8096 - Kids Clothing</td>
+            <td >29,364</td>
+            <td>63,489</td>
+            <td >16.9%</td>
+            <td >4,967</td>
+            <td class="highlight">61.6%</td>
+            <td>4.9%</td>
+            <td>26s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="3010101 - Baby & Toddler Clothing">3010101 - Baby & Toddler Clothing</td>
+            <td >20,178</td>
+            <td>39,823</td>
+            <td >16.5%</td>
+            <td >3,330</td>
+            <td class="highlight">59.7%</td>
+            <td>4.7%</td>
+            <td>24s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="1961 - Women's Clothing">1961 - Women's Clothing</td>
+            <td >170,234</td>
+            <td>319,850</td>
+            <td >14.9%</td>
+            <td >25,373</td>
+            <td class="highlight">50.5%</td>
+            <td>6.3%</td>
+            <td>28s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="1960 - Men's Clothing">1960 - Men's Clothing</td>
+            <td >48,257</td>
+            <td>86,419</td>
+            <td >15.4%</td>
+            <td >7,455</td>
+            <td class="highlight">44.8%</td>
+            <td>5.6%</td>
+            <td>29s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="1696 - Fragrances">1696 - Fragrances</td>
+            <td >7,840</td>
+            <td>11,371</td>
+            <td >11.4%</td>
+            <td >890</td>
+            <td class="highlight">44.0%</td>
+            <td>6.3%</td>
+            <td>27s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>📉 Bottom Performing Assets</h4>
+        <p class="section-subtitle">Lowest conversion rate (min. visit threshold applied)</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">#1</td>
+            <td class="asset-name" title="1628 - Jewelry">1628 - Jewelry</td>
+            <td >45,474</td>
+            <td>73,286</td>
+            <td class="highlight">7.0%</td>
+            <td >3,193</td>
+            <td >26.6%</td>
+            <td>7.0%</td>
+            <td>26s</td>
+        </tr>
+        <tr>
+            <td class="rank">#2</td>
+            <td class="asset-name" title="1959 - Clothing, Jewelry & Shoes">1959 - Clothing, Jewelry & Shoes</td>
+            <td >283,235</td>
+            <td>413,674</td>
+            <td class="highlight">9.5%</td>
+            <td >26,854</td>
+            <td >33.3%</td>
+            <td>10.8%</td>
+            <td>24s</td>
+        </tr>
+        <tr>
+            <td class="rank">#3</td>
+            <td class="asset-name" title="1696 - Fragrances">1696 - Fragrances</td>
+            <td >7,840</td>
+            <td>11,371</td>
+            <td class="highlight">11.4%</td>
+            <td >890</td>
+            <td >44.0%</td>
+            <td>6.3%</td>
+            <td>27s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="1961 - Women's Clothing">1961 - Women's Clothing</td>
+            <td >170,234</td>
+            <td>319,850</td>
+            <td class="highlight">14.9%</td>
+            <td >25,373</td>
+            <td >50.5%</td>
+            <td>6.3%</td>
+            <td>28s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="1960 - Men's Clothing">1960 - Men's Clothing</td>
+            <td >48,257</td>
+            <td>86,419</td>
+            <td class="highlight">15.4%</td>
+            <td >7,455</td>
+            <td >44.8%</td>
+            <td>5.6%</td>
+            <td>29s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card factoids">
+        <h4>💡 Interesting Factoids</h4>
+        <div class="factoid-grid">
+            <div class="factoid">
+                <div class="factoid-icon">🚪</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Lowest Exit Rate</div>
+                    <div class="factoid-value">4.7%</div>
+                    <div class="factoid-asset">3010101 - Baby & Toddler Clothing</div>
+                    <div class="factoid-detail">Visitors are sticking around!</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">⏱️</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Most Time Spent</div>
+                    <div class="factoid-value">29s</div>
+                    <div class="factoid-asset">1960 - Men's Clothing</div>
+                    <div class="factoid-detail">48,257 visits</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">⭐</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Best Overall Performer</div>
+                    <div class="factoid-value">16.9% CVR</div>
+                    <div class="factoid-asset">8096 - Kids Clothing</div>
+                    <div class="factoid-detail">High conversion + ATC, low exit</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">👀</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Highest Browse Depth</div>
+                    <div class="factoid-value">2.2 PV/visit</div>
+                    <div class="factoid-asset">8096 - Kids Clothing</div>
+                    <div class="factoid-detail">63,489 page views</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+</div>
+<div class="platform-section">
+<h3 class="platform-header">📊 Assets<span class="date-badge">Mar 6, 2026 - Mar 14, 2026</span></h3>
+
+    <div class="totals-grid">
+        <div class="total-card">
+            <div class="total-value">1,237,626</div>
+            <div class="total-label">Total Page Views</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">191,091</div>
+            <div class="total-label">Total Visits</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">13.2%</div>
+            <div class="total-label">Overall Conversion Rate</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">25,211</div>
+            <div class="total-label">Total Orders</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">48.0%</div>
+            <div class="total-label">Overall ATC Rate</div>
+        </div>
+        <div class="total-card">
+            <div class="total-value">26.1%</div>
+            <div class="total-label">Overall Exit Rate</div>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🏆 Top Converting Assets</h4>
+        <p class="section-subtitle">Highest visit conversion rate</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_clothing_heropov_mlb">Clothing Heropov Mlb</td>
+            <td >38</td>
+            <td>217</td>
+            <td class="highlight">23.7%</td>
+            <td >9</td>
+            <td >50.0%</td>
+            <td>31.6%</td>
+            <td>3m 22s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_clothing_swimwear_collection_SpringSwim">Clothing Swimwear Collection Springswim</td>
+            <td >89</td>
+            <td>865</td>
+            <td class="highlight">20.2%</td>
+            <td >18</td>
+            <td >57.3%</td>
+            <td>30.3%</td>
+            <td>4m 29s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_clothing_nup_spring_mens">Clothing Nup Spring Mens</td>
+            <td >573</td>
+            <td>3,937</td>
+            <td class="highlight">20.1%</td>
+            <td >115</td>
+            <td >55.3%</td>
+            <td>26.5%</td>
+            <td>2m 45s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_clothing_nup_spring_childrens">Clothing Nup Spring Childrens</td>
+            <td >2,174</td>
+            <td>28,346</td>
+            <td class="highlight">19.9%</td>
+            <td >432</td>
+            <td >63.7%</td>
+            <td>44.3%</td>
+            <td>4m 48s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_clothing_hubspokes_team_apparel">Clothing Hubspokes Team Apparel</td>
+            <td >1,743</td>
+            <td>3,638</td>
+            <td class="highlight">19.1%</td>
+            <td >333</td>
+            <td >57.3%</td>
+            <td>10.1%</td>
+            <td>52s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>📈 Top Traffic Driving Assets</h4>
+        <p class="section-subtitle">Most visits generated</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_clothing_hubspokes_womens_clothing_bridgerton">Clothing Hubspokes Womens Clothing Bridgerton</td>
+            <td class="highlight">84,792</td>
+            <td>310,691</td>
+            <td >13.6%</td>
+            <td >11,574</td>
+            <td >50.4%</td>
+            <td>13.3%</td>
+            <td>1m 14s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2025_clothing_hubspokes_kids_clothing">Clothing Hubspokes Kids Clothing</td>
+            <td class="highlight">22,917</td>
+            <td>60,210</td>
+            <td >16.8%</td>
+            <td >3,842</td>
+            <td >63.0%</td>
+            <td>6.2%</td>
+            <td>39s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_clothing_hubspokes_mens_clothing_spring">Clothing Hubspokes Mens Clothing Spring</td>
+            <td class="highlight">22,399</td>
+            <td>34,474</td>
+            <td >14.9%</td>
+            <td >3,327</td>
+            <td >46.6%</td>
+            <td>4.8%</td>
+            <td>26s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2025_clothing_hubspokes_bbytoddler_clothing">Clothing Hubspokes Bbytoddler Clothing</td>
+            <td class="highlight">17,100</td>
+            <td>24,368</td>
+            <td >16.5%</td>
+            <td >2,824</td>
+            <td >61.0%</td>
+            <td>3.1%</td>
+            <td>21s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2025_clothing_hubspokes_newitems">Clothing Hubspokes Newitems</td>
+            <td class="highlight">12,950</td>
+            <td>131,678</td>
+            <td >11.1%</td>
+            <td >1,443</td>
+            <td >42.4%</td>
+            <td>52.8%</td>
+            <td>5m 3s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🛒 Highest Order Driving Assets</h4>
+        <p class="section-subtitle">Most visits with an order</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_clothing_hubspokes_womens_clothing_bridgerton">Clothing Hubspokes Womens Clothing Bridgerton</td>
+            <td >84,792</td>
+            <td>310,691</td>
+            <td >13.6%</td>
+            <td class="highlight">11,574</td>
+            <td >50.4%</td>
+            <td>13.3%</td>
+            <td>1m 14s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2025_clothing_hubspokes_kids_clothing">Clothing Hubspokes Kids Clothing</td>
+            <td >22,917</td>
+            <td>60,210</td>
+            <td >16.8%</td>
+            <td class="highlight">3,842</td>
+            <td >63.0%</td>
+            <td>6.2%</td>
+            <td>39s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_clothing_hubspokes_mens_clothing_spring">Clothing Hubspokes Mens Clothing Spring</td>
+            <td >22,399</td>
+            <td>34,474</td>
+            <td >14.9%</td>
+            <td class="highlight">3,327</td>
+            <td >46.6%</td>
+            <td>4.8%</td>
+            <td>26s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2025_clothing_hubspokes_bbytoddler_clothing">Clothing Hubspokes Bbytoddler Clothing</td>
+            <td >17,100</td>
+            <td>24,368</td>
+            <td >16.5%</td>
+            <td class="highlight">2,824</td>
+            <td >61.0%</td>
+            <td>3.1%</td>
+            <td>21s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_clothing_swimwear_spring_hubspoke">Clothing Swimwear Spring Hubspoke</td>
+            <td >12,280</td>
+            <td>144,138</td>
+            <td >16.5%</td>
+            <td class="highlight">2,024</td>
+            <td >59.9%</td>
+            <td>35.9%</td>
+            <td>4m 14s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>🛍️ Top Add to Cart Rate Drivers</h4>
+        <p class="section-subtitle">Highest add-to-cart rate among assets</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">🥇</td>
+            <td class="asset-name" title="2026_clothing_swimwear_collection_springswim">Clothing Swimwear Collection Springswim</td>
+            <td >636</td>
+            <td>8,139</td>
+            <td >18.2%</td>
+            <td >116</td>
+            <td class="highlight">65.6%</td>
+            <td>39.8%</td>
+            <td>5m 5s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥈</td>
+            <td class="asset-name" title="2026_clothing_nup_ov_kids">Clothing Nup Ov Kids</td>
+            <td >78</td>
+            <td>776</td>
+            <td >15.4%</td>
+            <td >12</td>
+            <td class="highlight">64.1%</td>
+            <td>60.3%</td>
+            <td>4m 15s</td>
+        </tr>
+        <tr>
+            <td class="rank">🥉</td>
+            <td class="asset-name" title="2026_clothing_nup_spring_childrens">Clothing Nup Spring Childrens</td>
+            <td >2,174</td>
+            <td>28,346</td>
+            <td >19.9%</td>
+            <td >432</td>
+            <td class="highlight">63.7%</td>
+            <td>44.3%</td>
+            <td>4m 48s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2025_clothing_hubspokes_kids_clothing">Clothing Hubspokes Kids Clothing</td>
+            <td >22,917</td>
+            <td>60,210</td>
+            <td >16.8%</td>
+            <td >3,842</td>
+            <td class="highlight">63.0%</td>
+            <td>6.2%</td>
+            <td>39s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2025_clothing_hubspokes_bbytoddler_clothing">Clothing Hubspokes Bbytoddler Clothing</td>
+            <td >17,100</td>
+            <td>24,368</td>
+            <td >16.5%</td>
+            <td >2,824</td>
+            <td class="highlight">61.0%</td>
+            <td>3.1%</td>
+            <td>21s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card">
+        <h4>📉 Bottom Performing Assets</h4>
+        <p class="section-subtitle">Lowest conversion rate (min. visit threshold applied)</p>
+        <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Asset</th>
+                    <th>Visits</th>
+                    <th>Page Views</th>
+                    <th>Conv. Rate</th>
+                    <th>Orders</th>
+                    <th>ATC Rate</th>
+                    <th>Exit Rate</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td class="rank">#1</td>
+            <td class="asset-name" title="2026_clothing_heropov_familyswim">Clothing Heropov Familyswim</td>
+            <td >733</td>
+            <td>6,604</td>
+            <td class="highlight">4.9%</td>
+            <td >36</td>
+            <td >27.7%</td>
+            <td>57.8%</td>
+            <td>4m 31s</td>
+        </tr>
+        <tr>
+            <td class="rank">#2</td>
+            <td class="asset-name" title="2025_clothing_bridgerton_heropov">Clothing Bridgerton Heropov</td>
+            <td >556</td>
+            <td>2,997</td>
+            <td class="highlight">5.8%</td>
+            <td >32</td>
+            <td >23.0%</td>
+            <td>43.9%</td>
+            <td>3m 19s</td>
+        </tr>
+        <tr>
+            <td class="rank">#3</td>
+            <td class="asset-name" title="2026_clothing_hubspokes_newitems">Clothing Hubspokes Newitems</td>
+            <td >983</td>
+            <td>11,940</td>
+            <td class="highlight">8.7%</td>
+            <td >86</td>
+            <td >31.8%</td>
+            <td>53.6%</td>
+            <td>6m 15s</td>
+        </tr>
+        <tr>
+            <td class="rank">#4</td>
+            <td class="asset-name" title="2026_clothing_tallpov_womensov">Clothing Tallpov Womensov</td>
+            <td >543</td>
+            <td>4,304</td>
+            <td class="highlight">10.1%</td>
+            <td >55</td>
+            <td >50.3%</td>
+            <td>45.9%</td>
+            <td>3m 19s</td>
+        </tr>
+        <tr>
+            <td class="rank">#5</td>
+            <td class="asset-name" title="2026_clothing_collectionmod_ovmens">Clothing Collectionmod Ovmens</td>
+            <td >432</td>
+            <td>2,240</td>
+            <td class="highlight">10.4%</td>
+            <td >45</td>
+            <td >34.7%</td>
+            <td>41.7%</td>
+            <td>2m 17s</td>
+        </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    
+
+    <div class="section-card factoids">
+        <h4>💡 Interesting Factoids</h4>
+        <div class="factoid-grid">
+            <div class="factoid">
+                <div class="factoid-icon">🚪</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Lowest Exit Rate</div>
+                    <div class="factoid-value">3.1%</div>
+                    <div class="factoid-asset">Clothing Hubspokes Bbytoddler Clothing</div>
+                    <div class="factoid-detail">Visitors are sticking around!</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">⏱️</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Most Time Spent</div>
+                    <div class="factoid-value">7m 40s</div>
+                    <div class="factoid-asset">Clothing Spring Clothing Appitemcarousal</div>
+                    <div class="factoid-detail">204 visits</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">⭐</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Best Overall Performer</div>
+                    <div class="factoid-value">16.5% CVR</div>
+                    <div class="factoid-asset">Clothing Hubspokes Bbytoddler Clothing</div>
+                    <div class="factoid-detail">High conversion + ATC, low exit</div>
+                </div>
+            </div>
+            <div class="factoid">
+                <div class="factoid-icon">👀</div>
+                <div class="factoid-content">
+                    <div class="factoid-title">Highest Browse Depth</div>
+                    <div class="factoid-value">17.7 PV/visit</div>
+                    <div class="factoid-asset">Clothing Nup Ov Mens</div>
+                    <div class="factoid-detail">8,163 page views</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+</div>
+
+    <div class="section-card takeaways">
+        <h4>📋 Key Takeaways</h4>
+        <ul class="takeaway-list">
+            <li><strong>Category Page:</strong> 440,671 total visits drove 47,346 orders at a 10.7% conversion rate.</li>
+<li><strong>Category Page Top Performer:</strong> 8096 - Kids Clothing led conversion at 16.9% with 4,967 orders.</li>
+<li><strong>Category Page Traffic Leader:</strong> 1959 - Clothing, Jewelry & Shoes pulled in 283,235 visits (33.3% ATC rate).</li>
+<li><strong>Assets:</strong> 191,091 total visits drove 25,211 orders at a 13.2% conversion rate.</li>
+<li><strong>Assets Top Performer:</strong> Clothing Heropov Mlb led conversion at 23.7% with 9 orders.</li>
+<li><strong>Assets Traffic Leader:</strong> Clothing Hubspokes Womens Clothing Bridgerton pulled in 84,792 visits (50.4% ATC rate).</li>
+<li>⚠️ <strong>Assets Watch:</strong> High exit rates on: Clothing Hubspokes Swimwear Spring, Clothing Hubspokes Newitems, Easter Collectionmod Kiddress. Consider optimizing landing experience.</li>
+        </ul>
+    </div>
+    
+</div>
+</div>
+
+    </main>
+    <footer class="dashboard-footer">
+        <p>Generated by Asset Performance Dashboard Tool &bull; Apparel &amp; Jewelry E2E</p>
+    </footer>
+    <script>
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+                btn.classList.add('active');
+                const target = document.getElementById(btn.dataset.target);
+                if (target) target.classList.add('active');
+            });
+        });
+    </script>
+</body>
+</html>
